@@ -1,0 +1,283 @@
+@import "tailwindcss";
+
+:root {
+  --app-font: "Lexend", "Noto Sans Devanagari", sans-serif;
+  --app-font-size: 19px;
+  --app-letter-spacing: 0.05em;
+  --app-word-spacing: 0.16em;
+  --app-line-height: 1.8;
+  --app-bg: #FAF3E3;
+  --app-surface: #F3E9D2;
+  --app-surface-deep: #E9DDBE;
+  --app-border: #E5D7B7;
+  --app-sage: #BFDCC8;
+  --app-sage-soft: #DCECE0;
+  --app-sage-deep: #9FC4AA;
+  --app-peach: #F8D5C2;
+  --app-peach-soft: #FAE7DC;
+  --app-peach-deep: #EBB89D;
+  --app-ink: #2E3440;
+  --app-ink-muted: #4C566A;
+}
+
+@theme {
+  --color-cream: #FAF3E3;
+  --color-cream-soft: #F3E9D2;
+  --color-cream-deep: #E9DDBE;
+  --color-sage: #BFDCC8;
+  --color-sage-soft: #DCECE0;
+  --color-sage-deep: #9FC4AA;
+  --color-peach: #F8D5C2;
+  --color-peach-soft: #FAE7DC;
+  --color-peach-deep: #EBB89D;
+  --color-ink: #2E3440;
+  --color-ink-muted: #4C566A;
+  --font-sans: var(--app-font);
+  --font-hindi: var(--app-font);
+}
+
+@layer base {
+  html {
+    background-color: var(--app-bg);
+    color: var(--app-ink);
+    font-family: var(--app-font);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--app-bg);
+    color: var(--app-ink);
+    font-family: var(--app-font);
+    font-size: var(--app-font-size);
+    line-height: var(--app-line-height);
+    letter-spacing: var(--app-letter-spacing);
+    word-spacing: var(--app-word-spacing);
+    text-align: left;
+    font-style: normal;
+  }
+
+  /* Guarantee every element uses the chosen global font & dyslexia-friendly defaults */
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  option,
+  label,
+  p,
+  span,
+  h1,
+  h2,
+  h3,
+  h4,
+  li,
+  dialog {
+    font-family: var(--app-font);
+    font-style: normal;
+  }
+
+  /* Enforce comfortable spacing on form controls & text blocks globally */
+  p,
+  li,
+  label,
+  textarea,
+  input[type="text"],
+  select {
+    letter-spacing: var(--app-letter-spacing);
+    word-spacing: var(--app-word-spacing);
+    line-height: var(--app-line-height);
+    text-align: left;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--app-font);
+    letter-spacing: var(--app-letter-spacing);
+    word-spacing: var(--app-word-spacing);
+    text-align: left;
+    font-style: normal;
+  }
+
+  button {
+    letter-spacing: var(--app-letter-spacing);
+    word-spacing: var(--app-word-spacing);
+    font-style: normal;
+  }
+
+  /* Enforce clear, visible keyboard focus outlines */
+  :focus-visible {
+    outline: 3px solid var(--app-ink);
+    outline-offset: 3px;
+    border-radius: 10px;
+  }
+
+  /* No italics anywhere */
+  em,
+  i {
+    font-style: normal;
+  }
+}
+
+/* Global typography helpers driven directly by CSS variables */
+.lexi-body-text {
+  font-family: var(--app-font);
+  font-size: var(--app-font-size);
+  line-height: var(--app-line-height);
+  letter-spacing: var(--app-letter-spacing);
+  word-spacing: var(--app-word-spacing);
+  text-align: left;
+}
+
+.lexi-surface {
+  background-color: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.lexi-page-bg {
+  background-color: var(--app-bg);
+}
+
+/* Custom calm range slider styling matching LexiLens palette */
+input[type="range"].lexi-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--app-surface-deep);
+  cursor: pointer;
+}
+
+input[type="range"].lexi-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--app-ink);
+  border: 4px solid var(--app-sage);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].lexi-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--app-ink);
+  border: 4px solid var(--app-sage);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].lexi-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+
+/* Gentle calm animations */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mascot-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-18deg);
+  }
+  45% {
+    transform: rotate(12deg);
+  }
+  70% {
+    transform: rotate(-14deg);
+  }
+  90% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes mascot-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes mascot-blink {
+  0%, 44%, 48%, 94%, 100% {
+    transform: scaleY(1);
+  }
+  46%, 96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes word-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(191, 220, 200, 0.9);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(191, 220, 200, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(191, 220, 200, 0.7);
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-mascot-wave {
+  transform-origin: 24px 66px;
+  animation: mascot-wave 1.8s ease-in-out 2;
+}
+
+.animate-mascot-bob {
+  animation: mascot-bob 4.2s ease-in-out infinite;
+}
+
+.animate-mascot-blink {
+  transform-origin: center;
+  animation: mascot-blink 5.5s ease-in-out infinite;
+}
+
+.animate-word-glow {
+  animation: word-glow 450ms ease-out both;
+}
+
+/* Respect both the in-app Reduce Motion toggle and OS preference */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
