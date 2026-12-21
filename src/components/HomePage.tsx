@@ -58,19 +58,19 @@ export function HomePage({
         </div>
       </div>
 
-      {/* Three big icon + 1-word action buttons with speaker icons */}
-      <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
-        <div className="flex items-center gap-2 rounded-3xl border-2 border-[#9FC4AA] bg-[#BFDCC8] p-2 transition-transform duration-150 hover:-translate-y-0.5">
+      {/* Four big action cards with speaker icons */}
+      <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+        <div className="lexi-card-shadow flex items-center gap-2 rounded-3xl border-2 border-[#9FC4AA] bg-[#BFDCC8] p-2.5 transition-transform duration-200 hover:-translate-y-0.5">
           <button
             type="button"
             onClick={() => onNavigate("reader")}
-            className="flex min-h-[76px] flex-1 items-center gap-3.5 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
+            className="flex min-h-[82px] flex-1 items-center gap-4 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
           >
             <span
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
+              className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
               aria-hidden="true"
             >
-              <BookOpen className="h-6 w-6 text-[#2E3440]" strokeWidth={2.2} />
+              <BookOpen className="h-7 w-7 text-[#2E3440]" strokeWidth={2.2} />
             </span>
             <span>{t.home.startReading}</span>
           </button>
@@ -82,17 +82,39 @@ export function HomePage({
           />
         </div>
 
-        <div className="flex items-center gap-2 rounded-3xl border-2 border-[var(--app-border)] bg-[var(--app-surface)] p-2 transition-transform duration-150 hover:-translate-y-0.5">
+        <div className="lexi-card-shadow flex items-center gap-2 rounded-3xl border-2 border-[#9FC4AA] bg-[#DCECE0] p-2.5 transition-transform duration-200 hover:-translate-y-0.5">
+          <button
+            type="button"
+            onClick={() => onNavigate("screen")}
+            className="flex min-h-[82px] flex-1 items-center gap-4 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
+          >
+            <span
+              className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
+              aria-hidden="true"
+            >
+              <Mascot size={52} wave={false} magnifyingGlass label="" />
+            </span>
+            <span>{t.home.readScreen}</span>
+          </button>
+          <SpeakButton
+            text={t.home.readScreen}
+            lang={language}
+            rate={speechRate}
+            voiceURI={voiceURI}
+          />
+        </div>
+
+        <div className="lexi-card-shadow flex items-center gap-2 rounded-3xl border-2 border-[var(--app-border)] bg-[var(--app-surface)] p-2.5 transition-transform duration-200 hover:-translate-y-0.5">
           <button
             type="button"
             onClick={() => onNavigate("exam")}
-            className="flex min-h-[76px] flex-1 items-center gap-3.5 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
+            className="flex min-h-[82px] flex-1 items-center gap-4 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
           >
             <span
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
+              className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
               aria-hidden="true"
             >
-              <ClipboardList className="h-6 w-6 text-[#2E3440]" strokeWidth={2.2} />
+              <ClipboardList className="h-7 w-7 text-[#2E3440]" strokeWidth={2.2} />
             </span>
             <span>{t.home.examMode}</span>
           </button>
@@ -104,17 +126,17 @@ export function HomePage({
           />
         </div>
 
-        <div className="flex items-center gap-2 rounded-3xl border-2 border-[#EBB89D] bg-[#F8D5C2] p-2 transition-transform duration-150 hover:-translate-y-0.5">
+        <div className="lexi-card-shadow flex items-center gap-2 rounded-3xl border-2 border-[#EBB89D] bg-[#F8D5C2] p-2.5 transition-transform duration-200 hover:-translate-y-0.5">
           <button
             type="button"
             onClick={() => onNavigate("wins")}
-            className="flex min-h-[76px] flex-1 items-center gap-3.5 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
+            className="flex min-h-[82px] flex-1 items-center gap-4 rounded-2xl px-4 py-3 text-left text-[22px] font-semibold text-[#2E3440]"
           >
             <span
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
+              className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FAF3E3]"
               aria-hidden="true"
             >
-              <Trophy className="h-6 w-6 text-[#2E3440]" strokeWidth={2.2} />
+              <Trophy className="h-7 w-7 text-[#2E3440]" strokeWidth={2.2} />
             </span>
             <span>{t.home.myWins}</span>
           </button>

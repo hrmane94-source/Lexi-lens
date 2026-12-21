@@ -13,6 +13,7 @@ import { AppStrings } from "../i18n";
 import { TINT_TOKENS } from "../lib/fonts";
 import { BgTint, DisplaySettings, Language } from "../types";
 import { SpeakButton } from "./SpeakButton";
+import { VoicePicker } from "./VoicePicker";
 
 interface ReaderControlsProps {
   settings: DisplaySettings;
@@ -27,6 +28,9 @@ interface ReaderControlsProps {
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
+  onReplay: () => void;
+  hasPlayedOnce: boolean;
+  usingFallbackVoice: boolean;
   matchingVoices: SpeechSynthesisVoice[];
   uiLanguage: Language;
   textLanguage: Language;
@@ -49,6 +53,9 @@ export function ReaderControls({
   onPause,
   onResume,
   onStop,
+  onReplay,
+  hasPlayedOnce,
+  usingFallbackVoice,
   matchingVoices,
   uiLanguage,
   textLanguage,
@@ -105,6 +112,17 @@ export function ReaderControls({
             >
               <Square className="h-4 w-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
               <span>{t.reader.listenControls.stop}</span>
+            </button>
+          )}
+
+          {hasPlayedOnce && (
+            <button
+              type="button"
+              onClick={onReplay}
+              className="inline-flex min-h-[50px] items-center gap-2 rounded-2xl border-2 border-[var(--app-border)] bg-[var(--app-bg)] px-4 py-2.5 text-[17px] font-medium text-[#2E3440] transition-colors hover:bg-[#DCECE0]"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              <span>{t.screen.card.replay}</span>
             </button>
           )}
         </div>
@@ -169,12 +187,17 @@ export function ReaderControls({
           </div>
         </div>
 
-        {!speechSupported && (
+        {!speechSupported && !settings.naturalVoiceEnabled && (
           <p className="lexi-body-text w-full text-[#4C566A]">
             {t.reader.listenControls.noVoiceHint}
           </p>
         )}
-        {speechSupported && textLanguage === "hi" && matchingVoices.length === 0 && (
+        {usingFallbackVoice && (
+          <p className="m-0 w-full text-[15px] text-[#4C566A]">
+            {t.voices.browserFallbackNote}
+          </p>
+        )}
+        {usingFallbackVoice && speechSupported && textLanguage === "hi" && matchingVoices.length === 0 && (
           <p className="lexi-body-text w-full text-[#4C566A]">
             {t.reader.listenControls.noHindiVoiceHint}
           </p>
@@ -376,7 +399,7 @@ export function ReaderControls({
               />
             </div>
 
-            {/* Voice selector */}
+            {/* Voice selector (browser fallback) */}
             <div>
               <div className="mb-2 flex items-center gap-2">
                 <label htmlFor="lexi-voice-select" className="font-medium text-[#2E3440]">
@@ -397,6 +420,23 @@ export function ReaderControls({
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Natural Voice presets & previews */}
+            <div className="border-t-2 border-[var(--app-border)] pt-4 md:col-span-2">
+              <VoicePicker
+                language={uiLanguage}
+                voiceFeel={settings.voiceFeel}
+                naturalVoiceEnabled={settings.naturalVoiceEnabled}
+                speechRate={settings.speechRate}
+                voiceURI={settings.voiceURI}
+                onSelectVoiceFeel={(voiceFeel) => onUpdateSettings({ voiceFeel })}
+                onToggleNaturalVoice={() =>
+                  onUpdateSettings({ naturalVoiceEnabled: !settings.naturalVoiceEnabled })
+                }
+                t={t}
+                compact
+              />
             </div>
           </div>
         </section>

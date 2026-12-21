@@ -19,6 +19,7 @@ import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
 import { HomePage } from "./components/HomePage";
 import { ReaderPage } from "./components/ReaderPage";
+import { ScreenBuddyPage } from "./components/ScreenBuddyPage";
 import { PlaceholderPage } from "./components/PlaceholderPage";
 import { ComfortSetup } from "./components/ComfortSetup";
 import { ComfortPanel } from "./components/ComfortPanel";
@@ -157,6 +158,16 @@ export default function App() {
               onResetSettings={handleResetSettings}
               savedText={savedText}
               onSaveText={handleSaveText}
+              t={t}
+            />
+          )}
+
+          {page === "screen" && (
+            <ScreenBuddyPage
+              language={language}
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
+              onNavigate={setPage}
               t={t}
             />
           )}

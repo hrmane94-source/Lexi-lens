@@ -5,6 +5,7 @@ export interface AppStrings {
   nav: {
     home: string;
     reader: string;
+    screen: string;
     exam: string;
     wins: string;
     menuOpen: string;
@@ -62,8 +63,80 @@ export interface AppStrings {
     greetingTitle: string;
     greetingSub: string;
     startReading: string;
+    readScreen: string;
     examMode: string;
     myWins: string;
+  };
+  voices: {
+    title: string;
+    naturalToggle: string;
+    naturalHint: string;
+    browserFallbackNote: string;
+    preview: string;
+    feels: {
+      calm: string;
+      cheerful: string;
+      storyteller: string;
+    };
+    previewSamples: {
+      calm: string;
+      cheerful: string;
+      storyteller: string;
+    };
+  };
+  screen: {
+    pageTitle: string;
+    pageSubtitle: string;
+    introSteps: [string, string, string];
+    privacyWarning: string;
+    privacyZeroSend: string;
+    shareBtn: string;
+    stopBtn: string;
+    sharingBadge: string;
+    floatBtn: string;
+    floatCloseBtn: string;
+    floatActiveNote: string;
+    floatUnsupported: string;
+    resumeLiveBtn: string;
+    tapSettingLabel: string;
+    tapOptions: {
+      "1": string;
+      "2": string;
+      "3": string;
+    };
+    keyboardHint: string;
+    mirrorNote: string;
+    dragBoxHint: string;
+    cancelDragBtn: string;
+    lexiStates: {
+      waiting: string;
+      looking: string;
+      thinking: string;
+      speaking: string;
+    };
+    card: {
+      whatItMeans: string;
+      hardWordsTitle: string;
+      hearIt: string;
+      pause: string;
+      resume: string;
+      replay: string;
+      explainSimpler: string;
+      splitWords: string;
+      slower: string;
+      notThisOne: string;
+      close: string;
+      lowConfidencePrompt: string;
+    };
+    errors: {
+      permissionDenied: string;
+      sharingStopped: string;
+      noTextFound: string;
+      slowInternet: string;
+      unsupportedTitle: string;
+      unsupportedBody: string;
+      goPhotoBtn: string;
+    };
   };
   reader: {
     pageTitle: string;
@@ -154,6 +227,7 @@ export const STRINGS: Record<Language, AppStrings> = {
     nav: {
       home: "Home",
       reader: "Read",
+      screen: "Read My Screen",
       exam: "Exam",
       wins: "Wins",
       menuOpen: "Menu",
@@ -213,8 +287,92 @@ export const STRINGS: Record<Language, AppStrings> = {
       greetingTitle: "Hi, I am Lexi.",
       greetingSub: "Pick a calm way to read today.",
       startReading: "Read",
+      readScreen: "Read My Screen",
       examMode: "Exam",
       myWins: "Wins",
+    },
+    voices: {
+      title: "Friend voice",
+      naturalToggle: "Natural friend voice",
+      naturalHint: "Warm, patient voice with automatic browser fallback.",
+      browserFallbackNote: "Using device voice right now.",
+      preview: "Preview",
+      feels: {
+        calm: "Calm",
+        cheerful: "Cheerful",
+        storyteller: "Storyteller",
+      },
+      previewSamples: {
+        calm: "Take your time. I am sitting right beside you.",
+        cheerful: "Nice job! Let us read this line together.",
+        storyteller: "Every page holds a gentle story waiting for you.",
+      },
+    },
+    screen: {
+      pageTitle: "Read My Screen",
+      pageSubtitle: "Lexi sits beside you and reads the part you tap.",
+      introSteps: ["Share a tab", "Tap what is hard", "Listen"],
+      privacyWarning:
+        "Please do not share passwords, private chats, or banking pages.",
+      privacyZeroSend:
+        "Nothing is sent while idle. Screenshots are never saved.",
+      shareBtn: "Share a tab or screen",
+      stopBtn: "Stop",
+      sharingBadge: "Sharing is on",
+      floatBtn: "Float on top",
+      floatCloseBtn: "Back in page",
+      floatActiveNote:
+        "Floating window is open. Switch to your other tab and tap inside the small floating mirror.",
+      floatUnsupported:
+        "Float on top is not available in this browser, so the mirror stays right here.",
+      resumeLiveBtn: "Live view",
+      tapSettingLabel: "Tap trigger",
+      tapOptions: {
+        "1": "1 tap",
+        "2": "2 taps",
+        "3": "3 taps",
+      },
+      keyboardHint:
+        "Keyboard: Arrow keys move the aim. Press Enter or Space to read.",
+      mirrorNote:
+        "Tap directly on this mirror to read a word, button, or sentence.",
+      dragBoxHint: "Drag a box around the exact text you want.",
+      cancelDragBtn: "Cancel box",
+      lexiStates: {
+        waiting: "Ready when you tap",
+        looking: "Looking closely...",
+        thinking: "Finding a clear meaning...",
+        speaking: "Reading gently...",
+      },
+      card: {
+        whatItMeans: "What it means",
+        hardWordsTitle: "Tricky words",
+        hearIt: "Hear it",
+        pause: "Pause",
+        resume: "Resume",
+        replay: "Replay",
+        explainSimpler: "Explain simpler",
+        splitWords: "Split words",
+        slower: "Slower",
+        notThisOne: "Not this one",
+        close: "Close",
+        lowConfidencePrompt:
+          "I am not completely sure which words you meant. Please drag a box around them.",
+      },
+      errors: {
+        permissionDenied:
+          "Screen sharing was canceled. You can tap Share anytime you feel ready.",
+        sharingStopped:
+          "Sharing stopped. Tap Share whenever you want to read another tab.",
+        noTextFound:
+          "I could not spot clear text there. Tap closer or drag a box around the words.",
+        slowInternet:
+          "That took a bit too long. Check your connection and tap again.",
+        unsupportedTitle: "Live screen sharing is not available on this device",
+        unsupportedBody:
+          "You can snap or upload a photo instead—Lexi will read it the exact same gentle way.",
+        goPhotoBtn: "Use Photo Reader",
+      },
     },
     reader: {
       pageTitle: "Read",
@@ -305,6 +463,7 @@ export const STRINGS: Record<Language, AppStrings> = {
     nav: {
       home: "होम",
       reader: "पढ़ें",
+      screen: "स्क्रीन पढ़ें",
       exam: "परीक्षा",
       wins: "जीत",
       menuOpen: "मेनू",
@@ -364,8 +523,92 @@ export const STRINGS: Record<Language, AppStrings> = {
       greetingTitle: "नमस्ते, मैं लेक्सी हूँ।",
       greetingSub: "आज आराम से पढ़ें।",
       startReading: "पढ़ें",
+      readScreen: "स्क्रीन पढ़ें",
       examMode: "परीक्षा",
       myWins: "जीत",
+    },
+    voices: {
+      title: "आवाज़ का अंदाज़",
+      naturalToggle: "दोस्त जैसी आवाज़",
+      naturalHint: "आरामदायक, शांत आवाज़ (जरूरत पर ब्राउज़र आवाज़ के साथ)।",
+      browserFallbackNote: "अभी डिवाइस की आवाज़ चल रही है।",
+      preview: "सुनें",
+      feels: {
+        calm: "शांत",
+        cheerful: "खुशमिज़ाज",
+        storyteller: "कहानीकार",
+      },
+      previewSamples: {
+        calm: "आराम से समय लें। मैं यहीं आपके पास बैठा हूँ।",
+        cheerful: "बहुत बढ़िया! आइए यह लाइन साथ मिलकर पढ़ते हैं।",
+        storyteller: "हर पन्ने में एक प्यारी बात आपका इंतज़ार कर रही है।",
+      },
+    },
+    screen: {
+      pageTitle: "स्क्रीन पढ़ें",
+      pageSubtitle: "लेक्सी आपके पास बैठकर वही हिस्सा पढ़ता है जहाँ आप टैप करते हैं।",
+      introSteps: ["टैब शेयर करें", "मुश्किल हिस्से पर टैप करें", "सुनें"],
+      privacyWarning:
+        "कृपया पासवर्ड, निजी चैट या बैंक के पेज शेयर न करें।",
+      privacyZeroSend:
+        "बिना टैप किए कुछ भी नहीं भेजा जाता। कोई स्क्रीनशॉट सेव नहीं होता।",
+      shareBtn: "टैब या स्क्रीन शेयर करें",
+      stopBtn: "बंद करें",
+      sharingBadge: "शेयरिंग चालू है",
+      floatBtn: "ऊपर तैरता रखें",
+      floatCloseBtn: "पेज में वापस लाएँ",
+      floatActiveNote:
+        "तैरती खिड़की खुली है। दूसरे टैब पर जाएँ और इस छोटी खिड़की के मिरर पर टैप करें।",
+      floatUnsupported:
+        "इस ब्राउज़र में ऊपर तैरने की सुविधा नहीं है, इसलिए मिरर यहीं रहेगा।",
+      resumeLiveBtn: "लाइव देखें",
+      tapSettingLabel: "टैप विकल्प",
+      tapOptions: {
+        "1": "1 टैप",
+        "2": "2 टैप",
+        "3": "3 टैप",
+      },
+      keyboardHint:
+        "कीबोर्ड: तीर कुंजियों से निशान चलाएँ। पढ़ने के लिए Enter या Space दबाएँ।",
+      mirrorNote:
+        "किसी शब्द, बटन या वाक्य को पढ़ने के लिए सीधे इस मिरर पर टैप करें।",
+      dragBoxHint: "जिस हिस्से को पढ़ना है, उसके चारों ओर बॉक्स खींचें।",
+      cancelDragBtn: "बॉक्स रद्द करें",
+      lexiStates: {
+        waiting: "आपके टैप का इंतज़ार है",
+        looking: "ध्यान से देख रहे हैं...",
+        thinking: "आसान अर्थ ढूँढ रहे हैं...",
+        speaking: "आराम से पढ़ रहे हैं...",
+      },
+      card: {
+        whatItMeans: "आसान अर्थ",
+        hardWordsTitle: "कठिन शब्द",
+        hearIt: "सुनें",
+        pause: "रोकें",
+        resume: "चलाएँ",
+        replay: "फिर सुनें",
+        explainSimpler: "और आसान समझाएँ",
+        splitWords: "शब्द तोड़ें",
+        slower: "धीरे",
+        notThisOne: "यह नहीं",
+        close: "बंद",
+        lowConfidencePrompt:
+          "मुझे साफ़ समझ नहीं आया कि आप कौन सा हिस्सा चाहते हैं। कृपया उसके चारों ओर बॉक्स खींचें।",
+      },
+      errors: {
+        permissionDenied:
+          "स्क्रीन शेयर करने की अनुमति नहीं मिली। जब आप तैयार हों तो फिर से शेयर दबाएँ।",
+        sharingStopped:
+          "शेयरिंग बंद हो गई है। नया पेज पढ़ने के लिए फिर से शेयर दबाएँ।",
+        noTextFound:
+          "वहाँ कोई साफ़ टेक्स्ट नहीं मिला। थोड़ा पास टैप करें या शब्दों पर बॉक्स खींचें।",
+        slowInternet:
+          "थोड़ा ज़्यादा समय लग गया। इंटरनेट जाँचें और फिर से टैप करें।",
+        unsupportedTitle: "इस डिवाइस पर लाइव स्क्रीन शेयरिंग उपलब्ध नहीं है",
+        unsupportedBody:
+          "आप इसकी जगह फोटो या स्क्रीनशॉट अपलोड कर सकते हैं—लेक्सी उसे भी उसी तरह आराम से पढ़ेगा।",
+        goPhotoBtn: "फोटो रीडर खोलें",
+      },
     },
     reader: {
       pageTitle: "पढ़ें",

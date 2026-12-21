@@ -20,6 +20,7 @@ import {
 } from "../types";
 import { FontChooser } from "./FontChooser";
 import { SpeakButton } from "./SpeakButton";
+import { VoicePicker } from "./VoicePicker";
 
 interface ComfortPanelProps {
   open: boolean;
@@ -304,6 +305,23 @@ export function ComfortPanel({
                   className="lexi-slider"
                 />
               </div>
+            </section>
+
+            {/* Voice style (Calm / Cheerful / Storyteller) */}
+            <section className="mb-7 rounded-2xl border-2 border-[#E5D7B7] bg-[#F3E9D2]/60 p-4">
+              <VoicePicker
+                language={language}
+                voiceFeel={settings.voiceFeel}
+                naturalVoiceEnabled={settings.naturalVoiceEnabled}
+                speechRate={settings.speechRate}
+                voiceURI={settings.voiceURI}
+                onSelectVoiceFeel={(voiceFeel) => onUpdateSettings({ voiceFeel })}
+                onToggleNaturalVoice={() =>
+                  onUpdateSettings({ naturalVoiceEnabled: !settings.naturalVoiceEnabled })
+                }
+                t={t}
+                compact
+              />
             </section>
 
             {/* Quick switches + setup/reset actions */}

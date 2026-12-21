@@ -32,10 +32,10 @@ import {
 import {
   getVoicesForLanguage,
   isSpeechSupported,
-  pickBestVoice,
   speakSingleText,
   stopSpeech,
 } from "../lib/speech";
+import { naturalVoice } from "../lib/naturalVoice";
 import {
   recordReadingSeconds,
   recordWordTapped,
@@ -43,6 +43,7 @@ import {
 import {
   cleanWordKey,
   detectTextLanguage,
+  splitSentences,
   tokenizeText,
 } from "../lib/textUtils";
 import { ErrorBanner } from "./ErrorBanner";
@@ -114,10 +115,11 @@ export function ReaderPage({
   // Read-aloud state
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
+  const [usingFallbackVoice, setUsingFallbackVoice] = useState(false);
   const [activeWordIndex, setActiveWordIndex] = useState<number>(-1);
+  const [activeSentenceIdx, setActiveSentenceIdx] = useState<number>(-1);
   const [activeSyllableKey, setActiveSyllableKey] = useState<string | null>(null);
-  const fallbackTimerRef = useRef<number | null>(null);
-  const boundarySeenRef = useRef(false);
   const speakingSessionStartRef = useRef<number | null>(null);
 
   // Syllables state
@@ -154,6 +156,22 @@ export function ReaderPage({
   }, []);
 
   const tokenized = useMemo(() => tokenizeText(activeText), [activeText]);
+  const sentenceRanges = useMemo(() => {
+    const list = splitSentences(tokenized.fullText);
+    const ranges: Array<{ start: number; end: number }> = [];
+    let cursor = 0;
+    for (const s of list) {
+      const idx = tokenized.fullText.indexOf(s, cursor);
+      if (idx >= 0) {
+        ranges.push({ start: idx, end: idx + s.length });
+        cursor = idx + s.length;
+      } else {
+        ranges.push({ start: cursor, end: cursor + s.length });
+      }
+    }
+    return ranges;
+  }, [tokenized.fullText]);
+
   const textLanguage: Language = useMemo(
     () => (activeText.trim() ? detectTextLanguage(activeText) : language),
     [activeText, language]
@@ -172,15 +190,12 @@ export function ReaderPage({
     return () => window.speechSynthesis.removeEventListener("voiceschanged", syncVoices);
   }, [speechSupported]);
 
-  const clearFallbackTimer = useCallback(() => {
-    if (fallbackTimerRef.current !== null) {
-      window.clearInterval(fallbackTimerRef.current);
-      fallbackTimerRef.current = null;
-    }
-  }, []);
+  useEffect(() => {
+    naturalVoice.setRate(settings.speechRate);
+  }, [settings.speechRate]);
 
   const handleStopReading = useCallback(() => {
-    clearFallbackTimer();
+    naturalVoice.stop();
     stopSpeech();
     if (speakingSessionStartRef.current !== null) {
       const elapsedSec = (Date.now() - speakingSessionStartRef.current) / 1000;
@@ -190,20 +205,24 @@ export function ReaderPage({
     setIsSpeaking(false);
     setIsPaused(false);
     setActiveWordIndex(-1);
+    setActiveSentenceIdx(-1);
     setActiveSyllableKey(null);
-  }, [clearFallbackTimer, tokenized.words.length]);
+  }, [tokenized.words.length]);
 
   useEffect(() => {
     return () => {
-      clearFallbackTimer();
+      naturalVoice.stop();
       stopSpeech();
     };
-  }, [clearFallbackTimer]);
+  }, []);
 
   useEffect(() => {
     if (activeText) {
       onSaveText(activeText);
     }
+    setHasPlayedOnce(false);
+    setActiveWordIndex(-1);
+    setActiveSentenceIdx(-1);
   }, [activeText, onSaveText]);
 
   const updateRulerToElement = useCallback(
@@ -325,108 +344,88 @@ export function ReaderPage({
   }, [stage, settings.syllableMode, activeText, fetchSyllablesForActiveText]);
 
   const handleStartReadingAloud = useCallback(() => {
-    if (!speechSupported || !tokenized.fullText.trim()) return;
+    if (!tokenized.fullText.trim()) return;
+    if (!settings.naturalVoiceEnabled && !speechSupported) return;
     handleStopReading();
 
-    const utterance = new SpeechSynthesisUtterance(tokenized.fullText);
-    const voice = pickBestVoice(allVoices, textLanguage, settings.voiceURI);
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    } else {
-      utterance.lang = textLanguage === "hi" ? "hi-IN" : "en-US";
-    }
-    utterance.rate = settings.speechRate;
-    utterance.pitch = 1;
-
-    boundarySeenRef.current = false;
     speakingSessionStartRef.current = Date.now();
+    setHasPlayedOnce(true);
     setIsSpeaking(true);
     setIsPaused(false);
-    setActiveWordIndex(0);
+    setActiveSentenceIdx(0);
 
-    utterance.onboundary = (event) => {
-      if (event.name && event.name !== "word") return;
-      boundarySeenRef.current = true;
-      clearFallbackTimer();
-      const idx = event.charIndex;
-      const found =
-        tokenized.words.find((w) => idx >= w.charStart && idx < w.charEnd) ??
-        tokenized.words.find((w) => w.charStart >= idx);
-      if (found) setActiveWordIndex(found.wordIndex);
-    };
-
-    utterance.onend = () => {
-      clearFallbackTimer();
-      if (speakingSessionStartRef.current !== null) {
-        const elapsedSec = (Date.now() - speakingSessionStartRef.current) / 1000;
-        recordReadingSeconds(elapsedSec, tokenized.words.length);
-        speakingSessionStartRef.current = null;
-      }
-      setIsSpeaking(false);
-      setIsPaused(false);
-      setActiveWordIndex(-1);
-    };
-
-    utterance.onerror = () => {
-      clearFallbackTimer();
-      setIsSpeaking(false);
-      setIsPaused(false);
-      setActiveWordIndex(-1);
-    };
-
-    window.speechSynthesis.speak(utterance);
-
-    let cursor = 0;
-    const msPerChar = Math.round(62 / Math.max(0.6, settings.speechRate));
-    let elapsedWordMs = 0;
-    const tickMs = 90;
-
-    window.setTimeout(() => {
-      if (boundarySeenRef.current || !window.speechSynthesis.speaking) return;
-      fallbackTimerRef.current = window.setInterval(() => {
-        if (boundarySeenRef.current) {
-          clearFallbackTimer();
-          return;
-        }
-        if (window.speechSynthesis.paused) return;
-        const current = tokenized.words[cursor];
-        if (!current) {
-          clearFallbackTimer();
-          return;
-        }
-        elapsedWordMs += tickMs;
-        const targetMs = Math.max(240, current.text.length * msPerChar + 110);
-        if (elapsedWordMs >= targetMs) {
-          elapsedWordMs = 0;
-          cursor += 1;
-          if (cursor < tokenized.words.length) setActiveWordIndex(cursor);
-          else clearFallbackTimer();
-        }
-      }, tickMs);
-    }, 280);
+    void naturalVoice.play({
+      text: tokenized.fullText,
+      lang: textLanguage,
+      voiceFeel: settings.voiceFeel,
+      rate: settings.speechRate,
+      naturalVoiceEnabled: settings.naturalVoiceEnabled,
+      voiceURI: settings.voiceURI,
+      allVoices,
+      callbacks: {
+        onSentenceStart: (idx) => {
+          setActiveSentenceIdx(idx);
+          const range = sentenceRanges[idx];
+          if (range) {
+            const firstWord = tokenized.words.find(
+              (w) => w.charStart >= range.start && w.charStart < range.end
+            );
+            if (firstWord) {
+              setActiveWordIndex(firstWord.wordIndex);
+            }
+          }
+        },
+        onStateChange: (st) => {
+          if (st === "paused") {
+            setIsPaused(true);
+          } else if (st === "playing" || st === "loading") {
+            setIsSpeaking(true);
+            setIsPaused(false);
+          } else if (st === "idle") {
+            setIsSpeaking(false);
+            setIsPaused(false);
+            setActiveWordIndex(-1);
+            setActiveSentenceIdx(-1);
+          }
+        },
+        onFallbackChange: (fallback) => {
+          setUsingFallbackVoice(fallback);
+        },
+        onEnd: () => {
+          if (speakingSessionStartRef.current !== null) {
+            const elapsedSec = (Date.now() - speakingSessionStartRef.current) / 1000;
+            recordReadingSeconds(elapsedSec, tokenized.words.length);
+            speakingSessionStartRef.current = null;
+          }
+          setIsSpeaking(false);
+          setIsPaused(false);
+          setActiveWordIndex(-1);
+          setActiveSentenceIdx(-1);
+        },
+      },
+    });
   }, [
-    speechSupported,
     tokenized,
+    sentenceRanges,
+    speechSupported,
     allVoices,
     textLanguage,
+    settings.voiceFeel,
     settings.voiceURI,
     settings.speechRate,
+    settings.naturalVoiceEnabled,
     handleStopReading,
-    clearFallbackTimer,
   ]);
 
   const handlePauseReading = useCallback(() => {
-    if (!speechSupported) return;
-    window.speechSynthesis.pause();
+    naturalVoice.pause();
     setIsPaused(true);
-  }, [speechSupported]);
+  }, []);
 
   const handleResumeReading = useCallback(() => {
-    if (!speechSupported) return;
-    window.speechSynthesis.resume();
+    naturalVoice.resume();
     setIsPaused(false);
-  }, [speechSupported]);
+  }, []);
 
   const fetchWordMeaning = useCallback(
     async (word: string, wordIndex: number, sentence: string) => {
@@ -473,15 +472,30 @@ export function ReaderPage({
       handleStopReading();
       setActiveWordIndex(token.wordIndex);
       recordWordTapped(token.text);
-      speakSingleText(token.text, {
+      void naturalVoice.play({
+        text: token.text,
         lang: detectTextLanguage(token.text),
+        voiceFeel: settings.voiceFeel,
         rate: Math.max(0.7, settings.speechRate - 0.05),
+        naturalVoiceEnabled: settings.naturalVoiceEnabled,
         voiceURI: settings.voiceURI,
         allVoices,
+        isShortWord: true,
+        callbacks: {
+          onFallbackChange: (fallback) => setUsingFallbackVoice(fallback),
+        },
       });
       void fetchWordMeaning(token.text, token.wordIndex, token.sentence);
     },
-    [handleStopReading, settings.speechRate, settings.voiceURI, allVoices, fetchWordMeaning]
+    [
+      handleStopReading,
+      settings.voiceFeel,
+      settings.speechRate,
+      settings.naturalVoiceEnabled,
+      settings.voiceURI,
+      allVoices,
+      fetchWordMeaning,
+    ]
   );
 
   const handleTapSyllable = useCallback(
@@ -490,16 +504,31 @@ export function ReaderPage({
       const key = `${token.wordIndex}-${partIndex}`;
       setActiveSyllableKey(key);
       setActiveWordIndex(token.wordIndex);
-      speakSingleText(part, {
+      void naturalVoice.play({
+        text: part,
         lang: detectTextLanguage(token.text),
+        voiceFeel: settings.voiceFeel,
         rate: Math.max(0.65, settings.speechRate - 0.1),
+        naturalVoiceEnabled: settings.naturalVoiceEnabled,
         voiceURI: settings.voiceURI,
         allVoices,
-        onEnd: () => setActiveSyllableKey((prev) => (prev === key ? null : prev)),
+        isShortWord: true,
+        callbacks: {
+          onFallbackChange: (fallback) => setUsingFallbackVoice(fallback),
+          onEnd: () => setActiveSyllableKey((prev) => (prev === key ? null : prev)),
+        },
       });
       void fetchWordMeaning(token.text, token.wordIndex, token.sentence);
     },
-    [handleStopReading, settings.speechRate, settings.voiceURI, allVoices, fetchWordMeaning]
+    [
+      handleStopReading,
+      settings.voiceFeel,
+      settings.speechRate,
+      settings.naturalVoiceEnabled,
+      settings.voiceURI,
+      allVoices,
+      fetchWordMeaning,
+    ]
   );
 
   const runExtraction = useCallback(
@@ -1048,6 +1077,9 @@ export function ReaderPage({
             onPause={handlePauseReading}
             onResume={handleResumeReading}
             onStop={handleStopReading}
+            onReplay={handleStartReadingAloud}
+            hasPlayedOnce={hasPlayedOnce}
+            usingFallbackVoice={usingFallbackVoice}
             matchingVoices={matchingVoices}
             uiLanguage={language}
             textLanguage={textLanguage}
@@ -1101,11 +1133,15 @@ export function ReaderPage({
                     <button
                       type="button"
                       onClick={() =>
-                        speakSingleText(wordHelper.word, {
+                        void naturalVoice.play({
+                          text: wordHelper.word,
                           lang: detectTextLanguage(wordHelper.word),
+                          voiceFeel: settings.voiceFeel,
                           rate: Math.max(0.7, settings.speechRate - 0.05),
+                          naturalVoiceEnabled: settings.naturalVoiceEnabled,
                           voiceURI: settings.voiceURI,
                           allVoices,
+                          isShortWord: true,
                         })
                       }
                       className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#FAF3E3] px-4 py-2 text-[16px] font-medium text-[#2E3440] transition-colors hover:bg-[#BFDCC8]"
@@ -1223,7 +1259,15 @@ export function ReaderPage({
                       return <span key={token.id}>{token.text}</span>;
                     }
 
-                    const isSpokenActive = activeWordIndex === token.wordIndex;
+                    const activeRange =
+                      activeSentenceIdx >= 0 ? sentenceRanges[activeSentenceIdx] : null;
+                    const inActiveSentence = Boolean(
+                      activeRange &&
+                        token.charStart >= activeRange.start &&
+                        token.charStart < activeRange.end
+                    );
+                    const isSpokenActive =
+                      activeWordIndex === token.wordIndex || inActiveSentence;
                     const parts = getSyllableParts(token.text);
 
                     if (parts && parts.length > 1) {

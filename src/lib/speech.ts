@@ -50,6 +50,9 @@ export function speakSingleText(
   }
 ): void {
   if (!isSpeechSupported() || !text.trim()) return;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("lexilens-stop-natural-voice"));
+  }
   window.speechSynthesis.cancel();
 
   const utterance = new SpeechSynthesisUtterance(text.trim());
@@ -73,6 +76,9 @@ export function speakSingleText(
 }
 
 export function stopSpeech(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("lexilens-stop-natural-voice"));
+  }
   if (!isSpeechSupported()) return;
   window.speechSynthesis.cancel();
 }

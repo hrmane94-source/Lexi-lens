@@ -1,8 +1,12 @@
 export type Language = "en" | "hi";
 
-export type PageId = "home" | "reader" | "exam" | "wins";
+export type PageId = "home" | "reader" | "screen" | "exam" | "wins";
 
 export type BgTint = "cream" | "sage" | "peach";
+
+export type VoiceFeel = "calm" | "cheerful" | "storyteller";
+
+export type TapTriggerCount = 1 | 2 | 3;
 
 export type EnglishFontId =
   | "lexend"
@@ -30,6 +34,9 @@ export interface DisplaySettings {
   syllableMode: boolean;
   speechRate: number; // 0.6 - 1.4
   voiceURI: string; // "" for auto language match
+  voiceFeel: VoiceFeel;
+  naturalVoiceEnabled: boolean;
+  screenTapCount: TapTriggerCount;
   autoSpeakWelcome: boolean;
 }
 
@@ -65,3 +72,26 @@ export interface LocalReadingStats {
 }
 
 export type SyllableMap = Record<string, string[]>;
+
+export interface NormalizedBox {
+  x: number; // 0..1
+  y: number; // 0..1
+  width: number; // 0..1
+  height: number; // 0..1
+}
+
+export interface ScreenHardWord {
+  word: string;
+  syllables: string[];
+  meaning: string;
+}
+
+export interface ScreenExplainResult {
+  exactText: string;
+  boundingBox: NormalizedBox;
+  simpleMeaning: string;
+  hardWords: ScreenHardWord[];
+  confidence: number; // 0..1
+  detectedLanguage?: "en" | "hi" | "mixed";
+}
+

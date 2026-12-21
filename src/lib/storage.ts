@@ -4,6 +4,8 @@ import {
   HindiFontId,
   Language,
   LocalReadingStats,
+  TapTriggerCount,
+  VoiceFeel,
 } from "../types";
 
 const KEYS = {
@@ -31,6 +33,8 @@ const VALID_HINDI_FONTS = new Set<HindiFontId>([
   "baloo",
 ]);
 
+const VALID_VOICE_FEELS = new Set<VoiceFeel>(["calm", "cheerful", "storyteller"]);
+
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   englishFontId: "lexend",
   hindiFontId: "noto-hindi",
@@ -43,6 +47,9 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   syllableMode: false,
   speechRate: 0.9,
   voiceURI: "",
+  voiceFeel: "calm",
+  naturalVoiceEnabled: true,
+  screenTapCount: 2,
   autoSpeakWelcome: false,
 };
 
@@ -84,6 +91,10 @@ export function loadDisplaySettings(): DisplaySettings {
   if (!raw) return DEFAULT_DISPLAY_SETTINGS;
   try {
     const parsed = JSON.parse(raw) as Partial<DisplaySettings>;
+    const tapCount: TapTriggerCount =
+      parsed.screenTapCount === 1 || parsed.screenTapCount === 2 || parsed.screenTapCount === 3
+        ? parsed.screenTapCount
+        : 2;
     return {
       englishFontId:
         typeof parsed.englishFontId === "string" &&
@@ -122,6 +133,16 @@ export function loadDisplaySettings(): DisplaySettings {
           ? Math.min(1.4, Math.max(0.6, parsed.speechRate))
           : DEFAULT_DISPLAY_SETTINGS.speechRate,
       voiceURI: typeof parsed.voiceURI === "string" ? parsed.voiceURI : "",
+      voiceFeel:
+        typeof parsed.voiceFeel === "string" &&
+        VALID_VOICE_FEELS.has(parsed.voiceFeel as VoiceFeel)
+          ? (parsed.voiceFeel as VoiceFeel)
+          : DEFAULT_DISPLAY_SETTINGS.voiceFeel,
+      naturalVoiceEnabled:
+        typeof parsed.naturalVoiceEnabled === "boolean"
+          ? parsed.naturalVoiceEnabled
+          : DEFAULT_DISPLAY_SETTINGS.naturalVoiceEnabled,
+      screenTapCount: tapCount,
       autoSpeakWelcome: Boolean(parsed.autoSpeakWelcome),
     };
   } catch {

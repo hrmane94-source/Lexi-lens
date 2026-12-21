@@ -12,6 +12,8 @@ const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
 
 const MODEL_NAME = "gemini-helium";
+const TTS_FLASH_MODEL = "gemini-3.8-flash-tts";
+const TTS_LITE_MODEL = "gemini-3.8-flash-lite-tts";
 
 const ALLOWED_EXTRACT_MIMES = new Set([
   "image/jpeg",
@@ -22,20 +24,46 @@ const ALLOWED_EXTRACT_MIMES = new Set([
   "application/pdf",
 ]);
 
+const ALLOWED_SCREEN_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
 const MAX_BASE64_LENGTH = 16 * 1024 * 1024; // ~12MB decoded binary
 const MAX_SYLLABLE_WORDS = 60;
 const MAX_WORD_LENGTH = 60;
 const MAX_CONTEXT_LENGTH = 600;
+const MAX_TTS_TEXT_LENGTH = 1200;
+
+let cachedAi: GoogleGenAI | null = null;
+let cachedAudioAi: GoogleGenAI | null = null;
+let cachedKeyUsed = "";
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return null;
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { "User-Agent": "aistudio-build" } },
-  });
+  if (!cachedAi || cachedKeyUsed !== apiKey) {
+    cachedAi = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+    cachedAudioAi = new GoogleGenAI({
+      apiKey,
+      apiVersion: "v1beta",
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+    cachedKeyUsed = apiKey;
+  }
+  return cachedAi;
+}
+
+function getGeminiAudioClient(): GoogleGenAI | null {
+  getGeminiClient();
+  return cachedAudioAi;
 }
 
 function getFriendlyApiError(err: unknown): { status: number; message: string } {
@@ -340,8 +368,8 @@ async function createApp() {
 
     const systemInstruction =
       language === "hi"
-        ? "आप छात्रों के लिए बहुत सरल, शांत और छोटे शब्दों में अर्थ बताते हैं। केवल एक छोटी पंक्ति में शब्द का आसान अर्थ हिंदी में लिखें। कोई कठिन व्याकरण शब्द या लंबा पैराग्राफ न लिखें। कभी किसी परीक्षा प्रश्न का उत्तर न दें और कभी कोई चिकित्सकीय सलाह या निदान न दें।"
-        : "You explain single words to students in one very short, calm, plain-language sentence. Keep it under 16 words, warm, and easy to read. Never answer exam questions, never diagnose dyslexia, and never include dictionary abbreviations.";
+        ? "आप छात्रों के लिए बहुत सरल, शांत और बोलचाल के छोटे शब्दों में अर्थ बताते हैं। केवल एक छोटी पंक्ति में शब्द का आसान अर्थ हिंदी में लिखें। कोई कठिन व्याकरण शब्द, लंबा पैराग्राफ या रोबोटिक शुरुआत न लिखें। कभी किसी परीक्षा प्रश्न का उत्तर न दें और कभी कोई चिकित्सकीय सलाह या निदान न दें।"
+        : "You explain single words to students like a patient older friend in one very short, calm, spoken sentence. Keep it under 16 words, warm, and everyday. Never say 'Certainly!' or 'As an AI', never answer exam questions, never diagnose dyslexia, and never include dictionary abbreviations.";
 
     const prompt = contextSentence
       ? `Word: "${word}"\nSentence where it appears: "${contextSentence}"\nGive a one-line simple meaning in ${
@@ -387,6 +415,387 @@ async function createApp() {
       });
     } catch (err) {
       console.error("Meaning error:", err);
+      const mapped = getFriendlyApiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // 4. Live Screen Reader ("Screen Buddy"): explain ONLY the tapped or boxed spot
+  app.post("/api/screen/explain", async (req: Request, res: Response) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: "Screen Buddy needs a Gemini API key in Settings > Secrets.",
+      });
+      return;
+    }
+
+    const body = req.body as {
+      frameBase64?: unknown;
+      cropBase64?: unknown;
+      mimeType?: unknown;
+      tapX?: unknown;
+      tapY?: unknown;
+      selectionBox?: unknown;
+      language?: unknown;
+      simplerMode?: unknown;
+    };
+
+    if (typeof body.frameBase64 !== "string" || typeof body.cropBase64 !== "string") {
+      res.status(400).json({ error: "Please tap on the screen mirror to read a spot." });
+      return;
+    }
+
+    const rawMime =
+      typeof body.mimeType === "string" ? body.mimeType.trim().toLowerCase() : "image/jpeg";
+    const mimeType = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+    if (!ALLOWED_SCREEN_MIMES.has(mimeType)) {
+      res.status(400).json({ error: "Unsupported screen capture image format." });
+      return;
+    }
+
+    const cleanFrame = sanitizeBase64(body.frameBase64);
+    const cleanCrop = sanitizeBase64(body.cropBase64);
+    if (!cleanFrame || !isValidBase64(cleanFrame) || !cleanCrop || !isValidBase64(cleanCrop)) {
+      res.status(400).json({ error: "We could not read that captured frame. Please tap again." });
+      return;
+    }
+    if (cleanFrame.length > MAX_BASE64_LENGTH || cleanCrop.length > MAX_BASE64_LENGTH) {
+      res.status(413).json({ error: "Captured frame is too large. Please try again." });
+      return;
+    }
+
+    const clamp01 = (v: unknown, fallback: number): number => {
+      const n = typeof v === "number" && Number.isFinite(v) ? v : fallback;
+      return Math.min(1, Math.max(0, n));
+    };
+
+    const tapX = clamp01(body.tapX, 0.5);
+    const tapY = clamp01(body.tapY, 0.5);
+    const language = body.language === "hi" ? "hi" : "en";
+    const simplerMode = Boolean(body.simplerMode);
+
+    let selectionBox: { x: number; y: number; width: number; height: number } | null = null;
+    if (body.selectionBox && typeof body.selectionBox === "object") {
+      const sb = body.selectionBox as Record<string, unknown>;
+      const x = clamp01(sb.x, 0);
+      const y = clamp01(sb.y, 0);
+      const width = clamp01(sb.width, 0);
+      const height = clamp01(sb.height, 0);
+      if (width > 0.01 && height > 0.01) {
+        selectionBox = { x, y, width, height };
+      }
+    }
+
+    const systemInstruction = `You are Lexi, a patient, warm older friend sitting beside a student with dyslexia.
+You are given TWO images:
+1) The full screen capture.
+2) A zoomed-in crop around the exact spot the student tapped${selectionBox ? " or drew a box around" : ""}.
+
+Your job:
+- Identify ONLY the single word, button label, sentence, or small text block right at the tapped spot${selectionBox ? " (inside the dragged box)" : ""}. NEVER read or summarize the whole page.
+- Transcribe "exactText" faithfully as written on screen (English, Hindi Devanagari, or mixed). Do NOT invent words and do NOT alter the exact text.
+- Return "boundingBox" in normalized 0..1 coordinates relative to the FULL screen image (x, y = top-left corner, width, height) tightly wrapping the selected text.
+- Write "simpleMeaning" in a warm, spoken style: short sentences, everyday words, natural ${language === "hi" ? "Hindi or English matching the text" : "English or Hindi matching the text"}. Never start with "Certainly!", "Sure!", "Here is", or "As an AI".${
+      simplerMode
+        ? " Explain it even more simply, using short everyday words as if talking calmly to a younger student."
+        : ""
+    }
+- ACADEMIC INTEGRITY & SAFETY: Explain only what the text means or what a button/question is asking. NEVER solve, answer, or give hints to the answer of exam, quiz, or homework questions. Never give medical advice or diagnose dyslexia.
+- Return up to 4 tricky words from "exactText" in "hardWords" (each with word, pronounceable syllables or Hindi akshara chunks that join back to the word, and a very short spoken meaning under 10 words).
+- Return "confidence" from 0 to 1. If there is no readable text at that spot, or it is too blurry/ambiguous to be sure which text the student meant, set confidence below 0.5 and exactText to "". Never guess.`;
+
+    const locationPrompt = selectionBox
+      ? `The student dragged a box on the full frame at normalized coordinates x=${selectionBox.x.toFixed(3)}, y=${selectionBox.y.toFixed(3)}, width=${selectionBox.width.toFixed(3)}, height=${selectionBox.height.toFixed(3)}. The second image is that exact cropped box.`
+      : `The student tapped on the full frame at normalized coordinates x=${tapX.toFixed(3)}, y=${tapY.toFixed(3)}. The second image is zoomed around that tap.`;
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: MODEL_NAME,
+        store: false,
+        system_instruction: systemInstruction,
+        input: [
+          {
+            type: "image",
+            mime_type: mimeType,
+            data: cleanFrame,
+          },
+          {
+            type: "image",
+            mime_type: mimeType,
+            data: cleanCrop,
+          },
+          {
+            type: "text",
+            text: `${locationPrompt} Return JSON with exactText, boundingBox, simpleMeaning, hardWords, confidence, and detectedLanguage ("en", "hi", or "mixed").`,
+          },
+        ],
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              exactText: { type: "string" },
+              boundingBox: {
+                type: "object",
+                properties: {
+                  x: { type: "number" },
+                  y: { type: "number" },
+                  width: { type: "number" },
+                  height: { type: "number" },
+                },
+                required: ["x", "y", "width", "height"],
+              },
+              simpleMeaning: { type: "string" },
+              hardWords: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    word: { type: "string" },
+                    syllables: {
+                      type: "array",
+                      items: { type: "string" },
+                    },
+                    meaning: { type: "string" },
+                  },
+                  required: ["word", "syllables", "meaning"],
+                },
+              },
+              confidence: { type: "number" },
+              detectedLanguage: { type: "string" },
+            },
+            required: [
+              "exactText",
+              "boundingBox",
+              "simpleMeaning",
+              "hardWords",
+              "confidence",
+              "detectedLanguage",
+            ],
+          },
+        },
+        generation_config: {
+          thinking_level: "low",
+        },
+      });
+
+      const fallbackBox = selectionBox ?? {
+        x: Math.max(0, tapX - 0.1),
+        y: Math.max(0, tapY - 0.04),
+        width: 0.2,
+        height: 0.08,
+      };
+
+      const parsed = parseJsonSafely<{
+        exactText?: string;
+        boundingBox?: { x?: number; y?: number; width?: number; height?: number };
+        simpleMeaning?: string;
+        hardWords?: Array<{ word?: string; syllables?: string[]; meaning?: string }>;
+        confidence?: number;
+        detectedLanguage?: string;
+      }>(interaction.output_text, {});
+
+      const exactText = typeof parsed.exactText === "string" ? parsed.exactText.trim() : "";
+      const rawBox = parsed.boundingBox ?? fallbackBox;
+      const boxX = clamp01(rawBox.x, fallbackBox.x);
+      const boxY = clamp01(rawBox.y, fallbackBox.y);
+      const boxW = Math.min(1 - boxX, Math.max(0.02, clamp01(rawBox.width, fallbackBox.width)));
+      const boxH = Math.min(1 - boxY, Math.max(0.02, clamp01(rawBox.height, fallbackBox.height)));
+
+      const hardWords = Array.isArray(parsed.hardWords)
+        ? parsed.hardWords
+            .filter((hw) => hw && typeof hw.word === "string" && hw.word.trim().length > 0)
+            .slice(0, 4)
+            .map((hw) => ({
+              word: hw.word!.trim(),
+              syllables: Array.isArray(hw.syllables)
+                ? hw.syllables.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+                : [hw.word!.trim()],
+              meaning: typeof hw.meaning === "string" ? hw.meaning.trim() : "",
+            }))
+        : [];
+
+      const confidence =
+        typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
+          ? Math.min(1, Math.max(0, parsed.confidence))
+          : exactText
+            ? 0.7
+            : 0.2;
+
+      const detectedLanguage =
+        parsed.detectedLanguage === "hi" ||
+        parsed.detectedLanguage === "en" ||
+        parsed.detectedLanguage === "mixed"
+          ? parsed.detectedLanguage
+          : language;
+
+      res.json({
+        exactText,
+        boundingBox: { x: boxX, y: boxY, width: boxW, height: boxH },
+        simpleMeaning: typeof parsed.simpleMeaning === "string" ? parsed.simpleMeaning.trim() : "",
+        hardWords,
+        confidence,
+        detectedLanguage,
+      });
+    } catch (err) {
+      console.error("Screen explain error:", err);
+      const mapped = getFriendlyApiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // 5. Natural Voice TTS using gemini-3.8-flash-tts & gemini-3.8-flash-lite-tts
+  const ttsServerCache = new Map<string, { audioBase64: string; mimeType: string; model: string }>();
+
+  app.post("/api/tts", async (req: Request, res: Response) => {
+    const audioAi = getGeminiAudioClient();
+    if (!audioAi) {
+      res.status(503).json({
+        error: "Natural voice needs a Gemini API key in Settings > Secrets.",
+      });
+      return;
+    }
+
+    const body = req.body as {
+      text?: unknown;
+      language?: unknown;
+      voiceFeel?: unknown;
+      isShortWord?: unknown;
+    };
+
+    if (typeof body.text !== "string") {
+      res.status(400).json({ error: "Please provide text to speak." });
+      return;
+    }
+
+    const text = body.text.trim().slice(0, MAX_TTS_TEXT_LENGTH);
+    if (!text) {
+      res.status(400).json({ error: "Please provide text to speak." });
+      return;
+    }
+
+    const language = body.language === "hi" ? "hi" : "en";
+    const ttsLang = language === "hi" ? "hi-IN" : "en-US";
+    const voiceFeel =
+      body.voiceFeel === "cheerful" || body.voiceFeel === "storyteller" ? body.voiceFeel : "calm";
+
+    const wordCount = text.split(/\s+/).filter(Boolean).length;
+    const useLite = Boolean(body.isShortWord) || (wordCount <= 2 && text.length <= 24);
+    const model = useLite ? TTS_LITE_MODEL : TTS_FLASH_MODEL;
+
+    const VOICE_PRESETS = {
+      calm: {
+        voice: "Kore",
+        style:
+          "A patient, warm, calm older friend sitting beside a student. Speak at a relaxed pace with natural pauses and gentle softness. Never sound like a newsreader or advertisement.",
+      },
+      cheerful: {
+        voice: "Zephyr",
+        style:
+          "A warm, encouraging, cheerful older friend sitting beside a student. Speak with a gentle smile in your voice, relaxed pace, natural pauses, and soft emphasis. Never sound like an advertisement or newsreader.",
+      },
+      storyteller: {
+        voice: "Puck",
+        style:
+          "A warm, expressive storyteller friend sitting beside a student. Speak with gentle warmth, natural rhythm, calm pauses, and soft emphasis. Never sound like a newsreader.",
+      },
+    } as const;
+
+    const preset = VOICE_PRESETS[voiceFeel];
+    const cacheKey = `${model}:${voiceFeel}:${ttsLang}:${text}`;
+    const cached = ttsServerCache.get(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
+    try {
+      let interaction;
+      try {
+        interaction = await audioAi.interactions.create({
+          model,
+          input: [
+            {
+              type: "text",
+              text,
+              annotations: [
+                {
+                  type: "speech_metadata",
+                  style: preset.style,
+                },
+              ],
+            },
+          ],
+          response_format: { type: "audio" },
+          generation_config: {
+            speech_config: [
+              {
+                language: ttsLang,
+                voice: preset.voice,
+              },
+            ],
+          },
+          store: false,
+        });
+      } catch (firstErr) {
+        const msg = firstErr instanceof Error ? firstErr.message.toLowerCase() : String(firstErr).toLowerCase();
+        if (model === TTS_FLASH_MODEL && (msg.includes("speaker") || msg.includes("speech_config") || msg.includes("invalid"))) {
+          interaction = await audioAi.interactions.create({
+            model,
+            input: [
+              {
+                type: "text",
+                text: `Lexi: ${text}`,
+                annotations: [
+                  {
+                    type: "speech_metadata",
+                    speaker: "Lexi",
+                    style: preset.style,
+                  },
+                ],
+              },
+            ],
+            response_format: { type: "audio" },
+            generation_config: {
+              speech_config: {
+                speakers: [
+                  {
+                    speaker: "Lexi",
+                    voice: preset.voice,
+                  },
+                ],
+              },
+            },
+            store: false,
+          });
+        } else {
+          throw firstErr;
+        }
+      }
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        res.status(502).json({ error: "No audio returned from voice helper." });
+        return;
+      }
+
+      const payload = {
+        audioBase64: audio.data,
+        mimeType: audio.mime_type || "audio/wav",
+        model,
+      };
+
+      if (ttsServerCache.size >= 80) {
+        const oldestKey = ttsServerCache.keys().next().value;
+        if (oldestKey) ttsServerCache.delete(oldestKey);
+      }
+      ttsServerCache.set(cacheKey, payload);
+
+      res.json(payload);
+    } catch (err) {
+      console.error("TTS error:", err);
       const mapped = getFriendlyApiError(err);
       res.status(mapped.status).json({ error: mapped.message });
     }

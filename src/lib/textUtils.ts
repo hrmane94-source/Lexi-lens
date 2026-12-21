@@ -105,3 +105,24 @@ export function tokenizeText(rawText: string): TokenizedDocument {
 export function cleanWordKey(word: string): string {
   return word.trim().toLowerCase();
 }
+
+export function splitSentences(text: string): string[] {
+  const cleaned = text.replace(/\r\n/g, "\n").trim();
+  if (!cleaned) return [];
+  const lines = cleaned.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const sentences: string[] = [];
+  for (const line of lines) {
+    // Split on English/Hindi sentence endings while keeping punctuation attached
+    const parts = line.match(/[^.!?।]+(?:[.!?।]+|$)/g);
+    if (!parts) {
+      sentences.push(line);
+    } else {
+      for (const p of parts) {
+        const trimmed = p.trim();
+        if (trimmed) sentences.push(trimmed);
+      }
+    }
+  }
+  return sentences.length > 0 ? sentences : [cleaned];
+}
+

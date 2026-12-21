@@ -7,6 +7,7 @@ import {
   Menu,
   PauseCircle,
   PlayCircle,
+  Search,
   Trophy,
   Volume2,
   VolumeX,
@@ -48,6 +49,7 @@ export function Header({
   const navItems: Array<{ id: PageId; label: string; icon: typeof Home }> = [
     { id: "home", label: t.nav.home, icon: Home },
     { id: "reader", label: t.nav.reader, icon: BookOpen },
+    { id: "screen", label: t.nav.screen, icon: Search },
     { id: "exam", label: t.nav.exam, icon: ClipboardList },
     { id: "wins", label: t.nav.wins, icon: Trophy },
   ];
@@ -79,7 +81,7 @@ export function Header({
         </button>
 
         {/* Desktop navigation (1-word labels + icon + subtle speak icon) */}
-        <nav className="hidden items-center gap-2 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-1 md:flex xl:gap-1.5" aria-label="Main">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activePage === item.id;
@@ -89,7 +91,7 @@ export function Header({
                   type="button"
                   onClick={() => handleNav(item.id)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-[48px] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl px-4 py-2 text-[17px] font-medium transition-colors ${
+                  className={`inline-flex min-h-[48px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl px-2.5 py-2 text-[15px] font-medium transition-colors lg:px-3 lg:text-[16px] xl:px-3.5 xl:text-[17px] ${
                     isActive
                       ? "bg-[#BFDCC8] text-[#2E3440]"
                       : "text-[#2E3440] hover:bg-[var(--app-surface)]"
@@ -104,7 +106,7 @@ export function Header({
                   rate={speechRate}
                   voiceURI={voiceURI}
                   compact
-                  className="hidden xl:inline-flex"
+                  className="hidden 2xl:inline-flex"
                 />
               </div>
             );
